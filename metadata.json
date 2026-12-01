@@ -1,0 +1,6 @@
+{
+  "name": "Orbit 321",
+  "description": "Local dating and social connections app for Brevard County, Florida (Space Coast).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
