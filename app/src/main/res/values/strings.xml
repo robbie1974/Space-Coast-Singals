@@ -1,3 +1,16 @@
 <resources>
     <string name="app_name">Orbit 321</string>
+    <string name="tagline_space_coast">Real connections across Florida\'s Space Coast</string>
+    <string name="sign_in_with_google">Continue with Google</string>
+    <string name="signing_in">Connecting…</string>
+    <string name="discover_title">Discover</string>
+    <string name="matches_title">Matches</string>
+    <string name="profile_title">Profile</string>
+    <string name="filter_sheet_title">Filter Space Coast Matches</string>
+    <string name="add_custom_interest_hint">Add a custom interest (e.g. Paddleboarding)</string>
+    <string name="empty_deck_title">No Space Coast profiles match right now</string>
+    <string name="empty_deck_subtitle">Try broadening your interest or city filters, or check back soon as more Brevard locals join Orbit 321.</string>
+    <string name="ai_icebreakers_label">AI Icebreakers</string>
+    <string name="ai_date_ideas_label">Brevard Date Ideas</string>
+    <string name="ai_bio_polish_label">Polish Bio with Gemini</string>
 </resources>

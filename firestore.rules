@@ -1,0 +1,291 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Default-deny global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidStringList(arr, maxCount) {
+      return arr is list && arr.size() <= maxCount && (arr.size() == 0 || arr[0] is string);
+    }
+
+    function isValidDatingProfile(data) {
+      return data.userId is string && isValidId(data.userId) &&
+        data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 40 &&
+        data.age is int && data.age >= 18 && data.age <= 99 &&
+        data.city is string && data.city.size() >= 2 && data.city.size() <= 40 &&
+        data.bio is string && data.bio.size() <= 400 &&
+        (!('occupation' in data) || (data.occupation is string && data.occupation.size() <= 80)) &&
+        data.lookingFor is string && data.lookingFor.size() >= 2 && data.lookingFor.size() <= 40 &&
+        isValidStringList(data.interests, 20) &&
+        (!('customInterests' in data) || isValidStringList(data.customInterests, 15)) &&
+        data.avatarPreset is string && data.avatarPreset.size() >= 1 && data.avatarPreset.size() <= 40 &&
+        (!('photoBase64' in data) || (data.photoBase64 is string && data.photoBase64.size() <= 150000)) &&
+        data.discoveryActive is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidUserPreferences(data) {
+      return data.userId is string && isValidId(data.userId) &&
+        isValidStringList(data.selectedFilterInterests, 25) &&
+        isValidStringList(data.customInterests, 20) &&
+        isValidStringList(data.selectedCities, 15) &&
+        data.filterMatchAll is bool &&
+        data.minAge is int && data.minAge >= 18 && data.minAge <= 99 &&
+        data.maxAge is int && data.maxAge >= data.minAge && data.maxAge <= 99 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSwipeRecord(data) {
+      return data.targetId is string && isValidId(data.targetId) &&
+        data.decision in ['LIKE', 'PASS', 'SPARK'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidBlockRecord(data) {
+      return data.targetId is string && isValidId(data.targetId) &&
+        (!('reason' in data) || (data.reason is string && data.reason.size() <= 200)) &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidLikeSignal(data) {
+      return data.fromUid is string && isValidId(data.fromUid) &&
+        data.toUid is string && isValidId(data.toUid) &&
+        data.fromUid != data.toUid &&
+        data.type in ['LIKE', 'SPARK'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDatingMatch(data) {
+      return data.memberUids is list && data.memberUids.size() == 2 &&
+        data.uidA is string && isValidId(data.uidA) &&
+        data.uidB is string && isValidId(data.uidB) &&
+        data.uidA < data.uidB &&
+        data.memberUids[0] == data.uidA &&
+        data.memberUids[1] == data.uidB &&
+        data.userAName is string && data.userAName.size() >= 1 && data.userAName.size() <= 40 &&
+        data.userBName is string && data.userBName.size() >= 1 && data.userBName.size() <= 40 &&
+        data.userACity is string && data.userACity.size() >= 1 && data.userACity.size() <= 40 &&
+        data.userBCity is string && data.userBCity.size() >= 1 && data.userBCity.size() <= 40 &&
+        data.userAAvatar is string && data.userAAvatar.size() >= 1 && data.userAAvatar.size() <= 40 &&
+        data.userBAvatar is string && data.userBAvatar.size() >= 1 && data.userBAvatar.size() <= 40 &&
+        isValidStringList(data.sharedInterests, 20) &&
+        data.lastMessage is string && data.lastMessage.size() <= 500 &&
+        isValidTimestamp(data.lastMessageAt) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidChatMessage(data) {
+      return data.senderId is string && isValidId(data.senderId) &&
+        data.memberUids is list && data.memberUids.size() == 2 &&
+        data.senderId in data.memberUids &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 1000 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidSafetyReport(data) {
+      return data.reporterId is string && isValidId(data.reporterId) &&
+        data.reportedUserId is string && isValidId(data.reportedUserId) &&
+        data.reporterId != data.reportedUserId &&
+        data.reason is string && data.reason.size() >= 2 && data.reason.size() <= 80 &&
+        data.details is string && data.details.size() <= 500 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    // 1. Public Dating Profiles (NO PII)
+    match /profiles/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) &&
+        (request.auth.uid == userId || existing().discoveryActive == true);
+      allow list: if isSignedIn() &&
+        (existing().discoveryActive == true || existing().userId == request.auth.uid);
+
+      allow create: if isSignedIn() && isValidId(userId) &&
+        request.auth.uid == userId &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll(['userId', 'displayName', 'age', 'city', 'bio', 'lookingFor', 'interests', 'avatarPreset', 'discoveryActive', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'age', 'city', 'bio', 'occupation', 'lookingFor', 'interests', 'customInterests', 'avatarPreset', 'photoBase64', 'discoveryActive', 'createdAt', 'updatedAt']) &&
+        isValidDatingProfile(incoming());
+
+      allow update: if isSignedIn() && isValidId(userId) &&
+        isValidDatingProfile(incoming()) &&
+        request.auth.uid == userId &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'age', 'city', 'bio', 'occupation', 'lookingFor', 'interests', 'customInterests', 'avatarPreset', 'photoBase64', 'discoveryActive', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    // 2. Private User Preferences, Filter Selections, Swipes & Blocks
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if isSignedIn() && existing().userId == request.auth.uid;
+
+      allow create: if isSignedIn() && isValidId(userId) &&
+        request.auth.uid == userId &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll(['userId', 'selectedFilterInterests', 'customInterests', 'selectedCities', 'filterMatchAll', 'minAge', 'maxAge', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'selectedFilterInterests', 'customInterests', 'selectedCities', 'filterMatchAll', 'minAge', 'maxAge', 'createdAt', 'updatedAt']) &&
+        isValidUserPreferences(incoming());
+
+      allow update: if isSignedIn() && isValidId(userId) &&
+        isValidUserPreferences(incoming()) &&
+        request.auth.uid == userId &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['selectedFilterInterests', 'customInterests', 'selectedCities', 'filterMatchAll', 'minAge', 'maxAge', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+      match /swipes/{targetId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(targetId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() && isValidId(userId) && isValidId(targetId) &&
+          request.auth.uid == userId &&
+          incoming().targetId == targetId &&
+          incoming().keys().hasAll(['targetId', 'decision', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['targetId', 'decision', 'createdAt', 'updatedAt']) &&
+          isValidSwipeRecord(incoming());
+
+        allow update: if isSignedIn() && isValidId(userId) && isValidId(targetId) &&
+          isValidSwipeRecord(incoming()) &&
+          request.auth.uid == userId &&
+          incoming().targetId == existing().targetId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['decision', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(targetId) && request.auth.uid == userId;
+      }
+
+      match /blocked/{targetId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(targetId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && request.auth.uid == userId;
+
+        allow create: if isSignedIn() && isValidId(userId) && isValidId(targetId) &&
+          request.auth.uid == userId &&
+          incoming().targetId == targetId &&
+          incoming().keys().hasAll(['targetId', 'createdAt']) &&
+          incoming().keys().hasOnly(['targetId', 'reason', 'createdAt']) &&
+          isValidBlockRecord(incoming());
+
+        allow update: if false;
+        allow delete: if isSignedIn() && isValidId(userId) && isValidId(targetId) && request.auth.uid == userId;
+      }
+    }
+
+    // 3. Cross-User Likes
+    match /likes/{likeId} {
+      allow get: if isSignedIn() && isValidId(likeId) &&
+        (resource == null
+          ? likeId.matches('^(' + request.auth.uid + '_[a-zA-Z0-9_\\-]+|[a-zA-Z0-9_\\-]+_' + request.auth.uid + ')$')
+          : (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid));
+      allow list: if isSignedIn() &&
+        (existing().toUid == request.auth.uid || existing().fromUid == request.auth.uid);
+
+      allow create: if isSignedIn() && isValidId(likeId) &&
+        incoming().fromUid == request.auth.uid &&
+        incoming().toUid != request.auth.uid &&
+        likeId == (request.auth.uid + '_' + incoming().toUid) &&
+        incoming().keys().hasAll(['fromUid', 'toUid', 'type', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['fromUid', 'toUid', 'type', 'createdAt', 'updatedAt']) &&
+        isValidLikeSignal(incoming());
+
+      allow update: if isSignedIn() && isValidId(likeId) &&
+        isValidLikeSignal(incoming()) &&
+        existing().fromUid == request.auth.uid &&
+        incoming().fromUid == existing().fromUid &&
+        incoming().toUid == existing().toUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['type', 'updatedAt']);
+
+      allow delete: if isSignedIn() && isValidId(likeId) &&
+        (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
+    }
+
+    // 4. Mutual Matches & Denormalized Messages
+    match /matches/{matchId} {
+      allow get: if isSignedIn() && isValidId(matchId) && request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+      allow create: if isSignedIn() && isValidId(matchId) &&
+        isValidDatingMatch(incoming()) &&
+        request.auth.uid in incoming().memberUids &&
+        matchId == (incoming().uidA + '_' + incoming().uidB) &&
+        incoming().keys().hasAll(['memberUids', 'uidA', 'uidB', 'userAName', 'userBName', 'userACity', 'userBCity', 'userAAvatar', 'userBAvatar', 'sharedInterests', 'lastMessage', 'lastMessageAt', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['memberUids', 'uidA', 'uidB', 'userAName', 'userBName', 'userACity', 'userBCity', 'userAAvatar', 'userBAvatar', 'sharedInterests', 'lastMessage', 'lastMessageAt', 'createdAt', 'updatedAt']) &&
+        exists(/databases/$(database)/documents/profiles/$(incoming().uidA)) &&
+        exists(/databases/$(database)/documents/profiles/$(incoming().uidB)) &&
+        ((incoming().uidA == request.auth.uid && exists(/databases/$(database)/documents/likes/$(incoming().uidB + '_' + request.auth.uid))) ||
+         (incoming().uidB == request.auth.uid && exists(/databases/$(database)/documents/likes/$(incoming().uidA + '_' + request.auth.uid))));
+
+      allow update: if isSignedIn() && isValidId(matchId) &&
+        isValidDatingMatch(incoming()) &&
+        request.auth.uid in existing().memberUids &&
+        incoming().memberUids == existing().memberUids &&
+        incoming().uidA == existing().uidA &&
+        incoming().uidB == existing().uidB &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'lastMessageAt', 'updatedAt', 'userAName', 'userBName', 'userACity', 'userBCity', 'userAAvatar', 'userBAvatar', 'sharedInterests']);
+
+      allow delete: if isSignedIn() && isValidId(matchId) && request.auth.uid in existing().memberUids;
+
+      match /messages/{messageId} {
+        allow get: if isSignedIn() && isValidId(matchId) && isValidId(messageId) &&
+          request.auth.uid in existing().memberUids;
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+        allow create: if isSignedIn() && isValidId(matchId) && isValidId(messageId) &&
+          incoming().senderId == request.auth.uid &&
+          request.auth.uid in incoming().memberUids &&
+          incoming().keys().hasAll(['senderId', 'memberUids', 'text', 'createdAt']) &&
+          incoming().keys().hasOnly(['senderId', 'memberUids', 'text', 'createdAt']) &&
+          isValidChatMessage(incoming()) &&
+          exists(/databases/$(database)/documents/matches/$(matchId)) &&
+          incoming().memberUids == get(/databases/$(database)/documents/matches/$(matchId)).data.memberUids;
+
+        allow update, delete: if false;
+      }
+    }
+
+    // 5. Safety Reports
+    match /reports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) && existing().reporterId == request.auth.uid;
+      allow list: if isSignedIn() && existing().reporterId == request.auth.uid;
+
+      allow create: if isSignedIn() && isValidId(reportId) &&
+        incoming().reporterId == request.auth.uid &&
+        incoming().keys().hasAll(['reporterId', 'reportedUserId', 'reason', 'details', 'createdAt']) &&
+        incoming().keys().hasOnly(['reporterId', 'reportedUserId', 'reason', 'details', 'createdAt']) &&
+        isValidSafetyReport(incoming());
+
+      allow update, delete: if false;
+    }
+  }
+}

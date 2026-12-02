@@ -1,0 +1,160 @@
+{
+  "entities": {
+    "DatingProfile": {
+      "title": "DatingProfile",
+      "description": "Public Space Coast dating profile card without PII.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID of profile owner." },
+        "displayName": { "type": "string", "description": "Public display name (2-40 chars)." },
+        "age": { "type": "integer", "description": "Adult age (18-99)." },
+        "city": { "type": "string", "description": "Brevard County city or community." },
+        "bio": { "type": "string", "description": "Profile bio (0-400 chars)." },
+        "occupation": { "type": "string", "description": "Optional occupation or field." },
+        "lookingFor": { "type": "string", "description": "Relationship intention." },
+        "interests": { "type": "array", "description": "Predefined Brevard & Space Coast interests (max 20)." },
+        "customInterests": { "type": "array", "description": "User-added custom hobbies & interests (max 15)." },
+        "avatarPreset": { "type": "string", "description": "Selected Space Coast illustrated avatar preset key." },
+        "photoBase64": { "type": "string", "description": "Optional compressed JPEG base64 thumbnail from Photo Picker." },
+        "discoveryActive": { "type": "boolean", "description": "Whether profile is visible in discovery." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation (FieldValue.serverTimestamp())." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update (FieldValue.serverTimestamp())." }
+      },
+      "required": ["userId", "displayName", "age", "city", "bio", "lookingFor", "interests", "avatarPreset", "discoveryActive", "createdAt", "updatedAt"]
+    },
+    "UserPreferences": {
+      "title": "UserPreferences",
+      "description": "Private user discovery filters and custom interest library.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "selectedFilterInterests": { "type": "array" },
+        "customInterests": { "type": "array" },
+        "selectedCities": { "type": "array" },
+        "filterMatchAll": { "type": "boolean" },
+        "minAge": { "type": "integer" },
+        "maxAge": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "selectedFilterInterests", "customInterests", "selectedCities", "filterMatchAll", "minAge", "maxAge", "createdAt", "updatedAt"]
+    },
+    "SwipeRecord": {
+      "title": "SwipeRecord",
+      "description": "User swipe decision (LIKE, PASS, SPARK) for a target profile.",
+      "type": "object",
+      "properties": {
+        "targetId": { "type": "string" },
+        "decision": { "type": "string", "enum": ["LIKE", "PASS", "SPARK"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["targetId", "decision", "createdAt", "updatedAt"]
+    },
+    "BlockRecord": {
+      "title": "BlockRecord",
+      "description": "Blocked user entry owned by the blocker.",
+      "type": "object",
+      "properties": {
+        "targetId": { "type": "string" },
+        "reason": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["targetId", "createdAt"]
+    },
+    "LikeSignal": {
+      "title": "LikeSignal",
+      "description": "Cross-user like signal enabling mutual match verification.",
+      "type": "object",
+      "properties": {
+        "fromUid": { "type": "string" },
+        "toUid": { "type": "string" },
+        "type": { "type": "string", "enum": ["LIKE", "SPARK"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["fromUid", "toUid", "type", "createdAt", "updatedAt"]
+    },
+    "DatingMatch": {
+      "title": "DatingMatch",
+      "description": "Mutual match between two Brevard County members.",
+      "type": "object",
+      "properties": {
+        "memberUids": { "type": "array" },
+        "uidA": { "type": "string" },
+        "uidB": { "type": "string" },
+        "userAName": { "type": "string" },
+        "userBName": { "type": "string" },
+        "userACity": { "type": "string" },
+        "userBCity": { "type": "string" },
+        "userAAvatar": { "type": "string" },
+        "userBAvatar": { "type": "string" },
+        "sharedInterests": { "type": "array" },
+        "lastMessage": { "type": "string" },
+        "lastMessageAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["memberUids", "uidA", "uidB", "userAName", "userBName", "userACity", "userBCity", "userAAvatar", "userBAvatar", "sharedInterests", "lastMessage", "lastMessageAt", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Real-time chat message inside a mutual match.",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "text": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderId", "memberUids", "text", "createdAt"]
+    },
+    "SafetyReport": {
+      "title": "SafetyReport",
+      "description": "User-submitted safety or moderation report.",
+      "type": "object",
+      "properties": {
+        "reporterId": { "type": "string" },
+        "reportedUserId": { "type": "string" },
+        "reason": { "type": "string" },
+        "details": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterId", "reportedUserId", "reason", "details", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/profiles/{userId}": {
+      "schema": { "$ref": "#/entities/DatingProfile" },
+      "description": "Public discoverable Space Coast dating profiles."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPreferences" },
+      "description": "Private user interest filters and custom interests."
+    },
+    "/users/{userId}/swipes/{targetId}": {
+      "schema": { "$ref": "#/entities/SwipeRecord" },
+      "description": "User's private swipe decisions."
+    },
+    "/users/{userId}/blocked/{targetId}": {
+      "schema": { "$ref": "#/entities/BlockRecord" },
+      "description": "User's private blocked profiles."
+    },
+    "/likes/{likeId}": {
+      "schema": { "$ref": "#/entities/LikeSignal" },
+      "description": "Like signals between users for mutual match verification."
+    },
+    "/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/DatingMatch" },
+      "description": "Mutual matches between two users."
+    },
+    "/matches/{matchId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Chat messages within a mutual match."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/SafetyReport" },
+      "description": "Safety reports filed by users."
+    }
+  }
+}
